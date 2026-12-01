@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 1f39f439bda77ba45964d4942fb73fab, type: 3}
+  m_Texture: {fileID: 2800000, guid: 87a848988ab3b7a4c84811fb3328ac64, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -248,7 +248,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 370d420dc97160247b6411db116c7b2d, type: 3}
+  m_Texture: {fileID: 2800000, guid: b2db484df52de5d409356da58fb26b95, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -430,7 +430,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 9f4d5d8b641ac8046aad5a7c3935fdb2, type: 3}
+  m_Texture: {fileID: 2800000, guid: 5f70523667d5b2b4d96973c60c797b16, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -1284,7 +1284,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 7605a3bf013cdeb4e8a85ce2de2bdf09, type: 3}
+  m_Texture: {fileID: 2800000, guid: 9850db1282db4db4b9ad88651190d175, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -1888,6 +1888,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TextCreator
   transferText: 
   internalCount: 0
+  charDelay: 0.03
+  sentencePause: 0.18
+  clausePause: 0.08
+  revealDuration: 0.16
+  revealRise: 0.16
+  revealStartScale: 0.8
+  revealTint: {r: 1, g: 0.96, b: 0.86, a: 1}
+  revealTintStrength: 0.5
 --- !u!114 &1840688258
 MonoBehaviour:
   m_ObjectHideFlags: 0
