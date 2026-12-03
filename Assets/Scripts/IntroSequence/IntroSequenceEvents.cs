@@ -48,7 +48,6 @@ public class IntroSequenceEvents : MonoBehaviour
 
     // One running fade per picture, so a beat can finish or replace the fade before it.
     readonly Dictionary<GameObject, Coroutine> pictureFades = new Dictionary<GameObject, Coroutine>();
-    readonly Dictionary<GameObject, Graphic> pictureGraphics = new Dictionary<GameObject, Graphic>();
 
     void Start()
     {
@@ -182,6 +181,11 @@ public class IntroSequenceEvents : MonoBehaviour
         int shown = 0;
         float wait = 0f;
 
+        // Remembered here, because the mode that cuts the line short can be switched off again
+        // during the tail hold below. Reading it later would then skip the reveal and leave the
+        // line invisible.
+        bool cutShort = false;
+
         // A hold written before the first word is a silence that opens the line.
         float leadHold = line.HoldAt(0);
         if (leadHold > 0f)
@@ -195,6 +199,7 @@ public class IntroSequenceEvents : MonoBehaviour
             {
                 // Instantly show full line if user clicked during typing, or if a loaded save
                 // is being fast-forwarded back to the player's place.
+                cutShort = true;
                 break;
             }
 
@@ -220,15 +225,17 @@ public class IntroSequenceEvents : MonoBehaviour
             yield return null;
         }
 
-        // A hold at the end of a line is a silence before the line is finished.
+        // A hold at the end of a line is a silence before the line is finished. A line that was
+        // cut short is already complete, so it does not sit through it.
         float tailHold = line.HoldAt(totalCharacters);
-        if (tailHold > 0f && !isSkipping)
+        if (tailHold > 0f && !cutShort && !isSkipping)
             yield return new WaitForSeconds(tailHold);
 
         // A skipped line is shown at once; a finished one lets its last characters keep fading in
-        // through the short pause before Next appears.
-        if (isSkipping || TextCreator.InstantMode)
-            reveal.Finish();
+        // through the short pause before Next appears. ShowAll is used rather than Finish so the
+        // line is made visible even if its reveal was interrupted before it ever drew a character.
+        if (cutShort || isSkipping || TextCreator.InstantMode)
+            reveal.ShowAll(tmp);
 
         // Small pause after full line is visible
         yield return new WaitForSeconds(0.3f);
@@ -331,6 +338,12 @@ public class IntroSequenceEvents : MonoBehaviour
     void FinishPictureFade(GameObject picture)
     {
         StopPictureFade(picture);
+
+        // A fade cut short can leave the picture dimmed and drifted, so it is put back to
+        // its authored state before being brought to full strength.
+        if (picture != null)
+            PictureLayer.For(picture).Restore();
+
         SetPictureAlpha(picture, 1f);
         picture.SetActive(true);
     }
@@ -346,26 +359,8 @@ public class IntroSequenceEvents : MonoBehaviour
 
     IEnumerator FadePictureRoutine(GameObject picture, float target)
     {
-        picture.SetActive(true);
-
-        float start = PictureAlpha(picture);
-        float elapsed = 0f;
-
-        while (elapsed < pictureFadeDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            // SmoothStep at both ends, so the change eases out of the old image and into the new one.
-            float eased = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / pictureFadeDuration));
-            SetPictureAlpha(picture, Mathf.Lerp(start, target, eased));
-
-            yield return null;
-        }
-
-        SetPictureAlpha(picture, target);
-
-        if (target <= 0f)
-            picture.SetActive(false);
+        // The handover itself (drift, shadow, easing) is shared with every other scene.
+        yield return PictureFade.Fade(picture, target, pictureFadeDuration, target <= 0f);
     }
 
     void HidePictureImmediately(GameObject picture)
@@ -377,21 +372,12 @@ public class IntroSequenceEvents : MonoBehaviour
         picture.SetActive(false);
     }
 
-    Graphic PictureGraphic(GameObject picture)
-    {
-        Graphic graphic;
-        if (pictureGraphics.TryGetValue(picture, out graphic) && graphic != null)
-            return graphic;
-
-        graphic = picture.GetComponent<Graphic>();
-        pictureGraphics[picture] = graphic;
-        return graphic;
-    }
-
     float PictureAlpha(GameObject picture)
     {
-        Graphic graphic = PictureGraphic(picture);
-        return graphic != null ? graphic.color.a : 0f;
+        if (picture == null)
+            return 0f;
+
+        return PictureLayer.For(picture).Alpha;
     }
 
     void SetPictureAlpha(GameObject picture, float alpha)
@@ -399,13 +385,9 @@ public class IntroSequenceEvents : MonoBehaviour
         if (picture == null)
             return;
 
-        Graphic graphic = PictureGraphic(picture);
-        if (graphic == null)
-            return;
-
-        Color color = graphic.color;
-        color.a = alpha;
-        graphic.color = color;
+        // Opacity lives on a canvas group, so the picture's own tint stays free for the
+        // shared transition to dim it with.
+        PictureLayer.For(picture).Alpha = alpha;
     }
 
     IEnumerator FadeOutAndLoadNext()

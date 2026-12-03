@@ -210,22 +210,41 @@ public class PressAnyKeyPrompt : MonoBehaviour
             return true;
         }
 
+        // A pad answers the prompt the way a keyboard does: any of its buttons, not just the
+        // two the title screen used to listen for.
+        Gamepad gamepad = Gamepad.current;
+        if (gamepad != null && PadButtonPressed(gamepad))
+        {
+            return true;
+        }
+
         if (!acceptMouseClick)
         {
             return false;
         }
 
         Mouse mouse = Mouse.current;
-        if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
-        {
-            return true;
-        }
-
-        Gamepad gamepad = Gamepad.current;
-        return gamepad != null &&
-               (gamepad.buttonSouth.wasPressedThisFrame || gamepad.startButton.wasPressedThisFrame);
+        return mouse != null &&
+               (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
 #else
         return Input.anyKeyDown;
 #endif
     }
+
+#if ENABLE_INPUT_SYSTEM
+    private static bool PadButtonPressed(Gamepad gamepad)
+    {
+        return gamepad.buttonSouth.wasPressedThisFrame
+            || gamepad.buttonEast.wasPressedThisFrame
+            || gamepad.buttonWest.wasPressedThisFrame
+            || gamepad.buttonNorth.wasPressedThisFrame
+            || gamepad.startButton.wasPressedThisFrame
+            || gamepad.selectButton.wasPressedThisFrame
+            || gamepad.leftShoulder.wasPressedThisFrame
+            || gamepad.rightShoulder.wasPressedThisFrame
+            || gamepad.leftTrigger.wasPressedThisFrame
+            || gamepad.rightTrigger.wasPressedThisFrame
+            || gamepad.dpad.ReadValue().sqrMagnitude > 0.25f;
+    }
+#endif
 }

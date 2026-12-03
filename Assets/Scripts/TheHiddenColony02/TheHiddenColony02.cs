@@ -305,7 +305,7 @@ public class TheHiddenColony02 : MonoBehaviour
                 break;
             case 3:
                 ShowExpression("smile");
-                StartCoroutine(FadeAndDisable(Picture1));
+                StartCoroutine(PictureFade.DissolveOut(Picture1));
                 textToSpeak = "[tense]~...his eyes widened, something between confusion and astonishment washed over him.";
                 break;
             case 4:
@@ -335,7 +335,7 @@ public class TheHiddenColony02 : MonoBehaviour
                 break;
             case 10:
                 ShowExpression("smile");
-                StartCoroutine(FadeAndDisable(Picture2));
+                StartCoroutine(PictureFade.DissolveOut(Picture2));
                 textToSpeak = "[soft]~It was a girl, maybe fifteen years old or so.";
                 break;
             case 11:
@@ -435,7 +435,7 @@ public class TheHiddenColony02 : MonoBehaviour
                 // and Agnes is taken off screen while Picture4 is showing
                 expressionsHiddenUntilTunnelEntrance = true;
                 ShowExpression("embarrassed");
-                StartCoroutine(FadeAndDisable(Picture3));
+                StartCoroutine(PictureFade.DissolveOut(Picture3));
                 textToSpeak = "You see this thing here?";
                 break;
             case 34:
@@ -716,7 +716,7 @@ public class TheHiddenColony02 : MonoBehaviour
         if (dialogueLine.text == "We call these Flocks.")
         {
             expressionsHiddenUntilTunnelEntrance = false;
-            StartCoroutine(FadeInObject(Picture3));
+            StartCoroutine(PictureFade.RevealIn(Picture3));
             ShowExpression(lastExpression);
         }
 

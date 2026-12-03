@@ -34,6 +34,24 @@ public class TextCreator : MonoBehaviour
     /// <summary>The last raw line handed to the typewriter, pacing markers included.</summary>
     public static string LatestLine { get; private set; }
 
+    /// <summary>
+    /// Puts the line that is on screen back at full strength if it was left faded out by an
+    /// interrupted reveal. Called when fast-forward lets go, so stopping it can never leave a
+    /// blank line behind. It never cuts a line short: while the typewriter is running it does
+    /// nothing.
+    /// </summary>
+    public static void EnsureVisible()
+    {
+        if (IsTyping)
+            return;
+
+        TextCreator current = active;
+        if (current == null)
+            return;
+
+        current.reveal.ShowAll(current.label != null ? current.label : viewText);
+    }
+
     /// <summary>Called by the save system when a scene loads, so line counting starts from zero.</summary>
     public static void ResetSceneLineCount()
     {
@@ -42,6 +60,57 @@ public class TextCreator : MonoBehaviour
     }
 
     static string pendingLine;
+
+    /// <summary>The typewriter that last started a line, so a skip knows which one to finish.</summary>
+    static TextCreator active;
+
+    /// <summary>
+    /// True while a line is still arriving character by character. A player holding a pad can
+    /// finish it early with the confirm button instead of waiting the typewriter out.
+    /// </summary>
+    public static bool IsTyping
+    {
+        get { return active != null && active.rollRoutine != null; }
+    }
+
+    /// <summary>
+    /// Raised when the player finishes a line early with the confirm button. The dialogue box
+    /// listens so it can offer the next line at once instead of sitting through the scene's
+    /// post-line beat first.
+    /// </summary>
+    public static event System.Action LineSkipped;
+
+    /// <summary>
+    /// Shows the rest of the line at once. The scene's own wait sees a full character count on the
+    /// next frame and carries on exactly as if the line had finished typing.
+    /// </summary>
+    public static void SkipToEnd()
+    {
+        TextCreator current = active;
+        if (current == null || current.rollRoutine == null)
+            return;
+
+        current.StopCoroutine(current.rollRoutine);
+        current.rollRoutine = null;
+
+        current.reveal.Finish();
+
+        // Finish alone does nothing if no reveal was running, which leaves a mesh that a previous
+        // interrupted reveal had already faded out. Showing the line whole makes a skip safe from
+        // any state the typewriter was left in.
+        current.reveal.ShowAll(current.label != null ? current.label : viewText);
+
+        charCount = Mathf.Max(current.lineChars, current.labelChars);
+        current.internalCount = charCount;
+
+        if (LineSkipped != null)
+        {
+            LineSkipped();
+        }
+    }
+
+    int lineChars;
+    int labelChars;
 
     [SerializeField] string transferText;
     [SerializeField] int internalCount;
@@ -117,6 +186,7 @@ public class TextCreator : MonoBehaviour
         if (runTextPrint)
         {
             runTextPrint = false;
+            active = this;
             viewText = label;
 
             // A new line can be requested before the previous one has finished typing.
@@ -151,7 +221,11 @@ public class TextCreator : MonoBehaviour
 
         if (InstantMode)
         {
-            // Fast-forwarding a loaded save: show the line whole and let the caller move on.
+            // Fast-forwarding a loaded save: show the line whole and let the caller move on. A
+            // reveal left running from the previous line is dropped here, or its old colours
+            // would be painted onto this line and could leave it blank.
+            reveal.ShowAll(viewText);
+
             int instantCount = viewText.textInfo != null ? viewText.textInfo.characterCount : 0;
             charCount = Mathf.Max(body.Length, instantCount);
             internalCount = charCount;
@@ -174,9 +248,14 @@ public class TextCreator : MonoBehaviour
         internalCount = 0;
 
         int total = viewText.textInfo.characterCount;
+        lineChars = body.Length;
+        labelChars = total;
+
         if (total == 0)
         {
             // Nothing to type (or the box is not laid out yet): don't leave the caller waiting.
+            reveal.ShowAll(viewText);
+
             charCount = body.Length;
             internalCount = charCount;
             rollRoutine = null;

@@ -200,7 +200,14 @@ public sealed class SaveMenuUI : MonoBehaviour
 
     public bool IsOpen
     {
-        get { return mode != Mode.Closed || closing; }
+        // A confirmation card can be up on a screen that is otherwise closed (the title menu's
+        // quit question), and while it is up the menu owns the keyboard and pad focus.
+        get
+        {
+            return mode != Mode.Closed
+                || closing
+                || (confirmPanel != null && confirmPanel.activeSelf);
+        }
     }
 
     Canvas canvas;
@@ -209,6 +216,7 @@ public sealed class SaveMenuUI : MonoBehaviour
     bool pauseHintRevealed;
     float pauseHintReveal;
     RectTransform windowRect;
+    CanvasGroup windowGroup;
     CanvasGroup rootGroup;
     bool closing;
     float closeElapsed;
@@ -242,6 +250,7 @@ public sealed class SaveMenuUI : MonoBehaviour
     Button deleteButton;
     Button pauseResumeButton;
     Button confirmCancelButton;
+    GameObject confirmReturnFocus;
     TMP_Text pauseHintLabel;
     float confirmOpenedAt;
     Mode deleteReturnMode = Mode.Load;
@@ -933,8 +942,21 @@ public sealed class SaveMenuUI : MonoBehaviour
         if (confirmGroup != null)
             confirmGroup.blocksRaycasts = true;
 
+        // Remember where the pad was so cancelling puts it back on the plate that asked.
+        if (EventSystem.current != null)
+        {
+            confirmReturnFocus = EventSystem.current.currentSelectedGameObject;
+        }
+
         confirmPanel.SetActive(true);
         confirmPanel.transform.SetAsLastSibling();
+
+        // Everything behind the question stops taking input, so the stick cannot walk off the
+        // card onto the pause menu plates it covers.
+        if (windowGroup != null)
+        {
+            windowGroup.interactable = false;
+        }
 
         // The safe answer holds the keyboard and gamepad focus; the destructive plate has to be
         // navigated to on purpose.
@@ -973,7 +995,25 @@ public sealed class SaveMenuUI : MonoBehaviour
             return;
 
         confirmPanel.SetActive(false);
-        SelectDefaultFocus();
+
+        if (windowGroup != null)
+        {
+            windowGroup.interactable = true;
+        }
+
+        // Put the pad back on the plate that opened the question, or on the screen's usual
+        // starting point when that plate is gone.
+        GameObject previous = confirmReturnFocus;
+        confirmReturnFocus = null;
+
+        if (previous != null && previous.activeInHierarchy)
+        {
+            Select(previous);
+        }
+        else
+        {
+            SelectDefaultFocus();
+        }
 
         // The quit question is the one confirmation with no screen behind it, so the overlay that
         // carried it is put away once it has finished fading.
@@ -1368,6 +1408,13 @@ public sealed class SaveMenuUI : MonoBehaviour
         Button button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = face;
         button.transition = Selectable.Transition.None;
+
+        // The tab is a pointer target, never a focus stop. If the EventSystem could select it, the
+        // same Enter that advances a line would also open the pause menu.
+        Navigation pauseNavigation = new Navigation();
+        pauseNavigation.mode = Navigation.Mode.None;
+        button.navigation = pauseNavigation;
+
         button.onClick.AddListener(() =>
         {
             if (SaveGameManager.Instance != null)
@@ -1470,6 +1517,10 @@ public sealed class SaveMenuUI : MonoBehaviour
     {
         windowRect = CreateRect("Window", root);
         SetCentered(windowRect, new Vector2(WindowWidth, WindowHeight), Vector2.zero);
+
+        // The window's own controls sit in a group so a confirmation card can make the whole
+        // screen behind it inert while it asks its question.
+        windowGroup = windowRect.gameObject.AddComponent<CanvasGroup>();
 
         // Slate shadow, a white cut edge, then the black poster face: three slanted slabs.
         CreateSkew(
@@ -1851,6 +1902,18 @@ public sealed class SaveMenuUI : MonoBehaviour
             new Vector2(pairLeft + yesWidth + gap + cancelWidth * 0.5f, plateY));
 
         confirmCancelButton = CreateDarkPlate(cancelRect, "CANCEL", HideConfirm, 18f, Ink, 0f);
+
+        // The pad stays inside the question: left and right swap the two answers and there is no
+        // up or down, so the plates behind the card can never take the selection back.
+        Navigation question = new Navigation();
+        question.mode = Navigation.Mode.Explicit;
+        question.selectOnLeft = confirmCancelButton;
+        question.selectOnRight = confirmCancelButton;
+        yes.navigation = question;
+
+        question.selectOnLeft = yes;
+        question.selectOnRight = yes;
+        confirmCancelButton.navigation = question;
 
         confirmPanel.SetActive(false);
     }
@@ -2332,6 +2395,22 @@ public sealed class SaveMenuUI : MonoBehaviour
         var entry = new EventTrigger.Entry { eventID = type };
         entry.callback.AddListener(_ => action());
         trigger.triggers.Add(entry);
+    }
+
+    /// <summary>
+    /// Lets the dialogue's quick menu answer with the same cues as the menus, from the same
+    /// sources, so the whole interface sounds like one piece.
+    /// </summary>
+    internal static void PlayHoverCue()
+    {
+        if (Instance != null)
+            Instance.PlayHoverSound();
+    }
+
+    internal static void PlayClickCue()
+    {
+        if (Instance != null)
+            Instance.PlayClickSound();
     }
 
     /// <summary>The same soft blip the dialogue plates play, so the menu belongs to the game.</summary>

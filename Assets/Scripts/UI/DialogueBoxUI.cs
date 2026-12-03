@@ -67,6 +67,18 @@ public sealed class DialogueBoxUI : MonoBehaviour
     private static readonly Vector2 NextPosition = new Vector2(-183f, 83f);
     private static readonly Vector2 ChoiceSize = new Vector2(820f, 124f);
 
+    // The card's quiet furniture: the controls along the bottom edge, the mark that blinks once
+    // the line is finished, and the scene's own name in the top corner. They are what makes the
+    // box read as a visual novel rather than a bare strip of text.
+    private const float HintLeft = 60f;
+    private const float HintBottom = 22f;
+    private static readonly Vector2 HintSize = new Vector2(1200f, 26f);
+    private static readonly Vector2 ContinueSize = new Vector2(30f, 18f);
+    private static readonly Vector2 ContinuePosition = new Vector2(-82f, 24f);
+    private const float ContinueBlinkPeriod = 1.25f;
+    private const float ContinueDimAlpha = 0.25f;
+    private static readonly Color HintInk = new Color(1f, 1f, 1f, 0.42f);
+
     private static readonly Color DialogueText = Color.white;
     private static readonly Color DefaultAccent = new Color(0.92f, 0.92f, 0.92f, 0.85f);
 
@@ -90,9 +102,13 @@ public sealed class DialogueBoxUI : MonoBehaviour
         new Dictionary<string, Color>(System.StringComparer.OrdinalIgnoreCase)
         {
             { "You", new Color(0.82f, 0.80f, 0.75f, 1f) },
+            { "Bay", new Color(0.82f, 0.80f, 0.75f, 1f) },
             { "Midnight", new Color(0.55f, 0.72f, 0.84f, 1f) },
             { "Koda", new Color(0.78f, 0.68f, 0.52f, 1f) },
             { "Hiromi", new Color(0.78f, 0.64f, 0.64f, 1f) },
+            { "Agnes", new Color(0.74f, 0.71f, 0.62f, 1f) },
+            { "Morgana", new Color(0.70f, 0.62f, 0.72f, 1f) },
+            { "Ryder", new Color(0.61f, 0.71f, 0.66f, 1f) },
             { "Everyone", new Color(0.66f, 0.67f, 0.66f, 1f) }
         };
 
@@ -102,12 +118,18 @@ public sealed class DialogueBoxUI : MonoBehaviour
     private TMP_Text nameText;
     private TMP_Text bodyText;
     private Button nextButton;
+    private float nextLookupAt;
     private readonly List<Button> choiceButtons = new List<Button>();
     private GameObject fadeOutObject;
 
     private RectTransform nameTagRect;
     private string nameTagText;
     private Color pulseColor = Color.white;
+
+    private TMP_Text hintText;
+    private RawImage continueMark;
+    private SkewedPanel nameAccent;
+    private string hintCache;
 
     private Image choiceDim;
     private RectTransform choiceDimRect;
@@ -188,6 +210,18 @@ public sealed class DialogueBoxUI : MonoBehaviour
         SilenceChoiceClickSound();
         EnsureChoiceDim();
         ApplySpeakerStyle(string.Empty);
+
+        current = this;
+
+        BuildFooterHint();
+        BuildContinueMark();
+
+        // The quick menu (LOG / AUTO / FAST FORWARD) and its backlog belong to this scene, so a
+        // new scene starts with an empty log.
+        DialogueLog.ClearHistory();
+
+        DialogueTools tools = gameObject.AddComponent<DialogueTools>();
+        tools.Initialize(panelRect, nameText, bodyText, nextButton, choiceButtons);
 
         panelRestPosition = panelRect.anchoredPosition;
         panelGroup.alpha = 0f;
@@ -273,6 +307,37 @@ public sealed class DialogueBoxUI : MonoBehaviour
         }
 
         choiceButtons.Sort(CompareChoicesByHeight);
+
+        // A scene can keep its Next button on another canvas, where this lookup never reaches it.
+        // Without it the card's continue mark never blinks and the quick menu has nothing to
+        // press, so the active one is found across the scene the way the focus layer finds it.
+        if (nextButton == null)
+        {
+            Button[] sceneButtons = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            for (int i = 0; i < sceneButtons.Length; i++)
+            {
+                Button candidate = sceneButtons[i];
+
+                if (candidate == null || candidate.name.IndexOf("next", System.StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                if (candidate.name.IndexOf("sound", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+
+                if (!candidate.gameObject.activeInHierarchy || !candidate.IsInteractable())
+                {
+                    continue;
+                }
+
+                nextButton = candidate;
+                break;
+            }
+        }
 
         return bodyText != null;
     }
@@ -532,6 +597,27 @@ public sealed class DialogueBoxUI : MonoBehaviour
         rect.localScale = Vector3.one;
 
         rect.SetSiblingIndex(Mathf.Max(0, nameRect.GetSiblingIndex()));
+
+        // A thin slab in the speaker's own colour, riding on the tag's left edge. It is the one
+        // place the character's colour shows, and it turns an empty white tag into a name plate.
+        RectTransform accentRect = EnsureChild(rect, "DialogueFX_NameAccent");
+        nameAccent = accentRect.GetComponent<SkewedPanel>();
+        if (nameAccent == null)
+        {
+            nameAccent = accentRect.gameObject.AddComponent<SkewedPanel>();
+        }
+
+        nameAccent.Slant = NameTagSlant;
+        nameAccent.color = DefaultAccent;
+        nameAccent.raycastTarget = false;
+
+        accentRect.anchorMin = new Vector2(0f, 0.5f);
+        accentRect.anchorMax = new Vector2(0f, 0.5f);
+        accentRect.pivot = new Vector2(1f, 0.5f);
+        accentRect.sizeDelta = new Vector2(9f, NameSize.y + 6f);
+        accentRect.anchoredPosition = new Vector2(-3f, 0f);
+        accentRect.localRotation = Quaternion.identity;
+        accentRect.localScale = Vector3.one;
     }
 
     private static RectTransform EnsureChild(Transform parent, string objectName)
@@ -626,10 +712,111 @@ public sealed class DialogueBoxUI : MonoBehaviour
 
             effect.Initialize(DialogueButtonFx.ButtonRole.Choice, i);
 
+            // A choice set is walked with up and down only, one plate to the next. Automatic
+            // navigation would also reach the quick menu and scene buttons around the set, and
+            // the plates sit too far apart for it to be reliable; explicit links keep the pad
+            // inside the answer set.
+            Navigation navigation = new Navigation();
+            navigation.mode = Navigation.Mode.Explicit;
+            navigation.selectOnUp = i > 0 ? choiceButtons[i - 1] : null;
+            navigation.selectOnDown = i < choiceButtons.Count - 1 ? choiceButtons[i + 1] : null;
+            choice.navigation = navigation;
+
             // The scenes hide the whole set on click, so the fade of the picked plate is drawn
             // from a snapshot taken just after that (see FadeChosenChoice).
             int chosen = i;
             choice.onClick.AddListener(() => OnChoiceSelected(chosen));
+        }
+    }
+
+    /// <summary>
+    /// Finds the scene's advance button even while it is switched off, because the scenes hide it
+    /// while a line types. It is cached once found, and the search is retried at most twice a
+    /// second, so a scene that keeps its Next on another canvas still gets one.
+    /// </summary>
+    internal Button ResolveAdvanceButton()
+    {
+        if (nextButton != null)
+        {
+            return nextButton;
+        }
+
+        if (Time.unscaledTime < nextLookupAt)
+        {
+            return null;
+        }
+
+        nextLookupAt = Time.unscaledTime + 0.5f;
+
+        Button[] buttons = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            Button candidate = buttons[i];
+
+            if (candidate == null || candidate.name.IndexOf("next", System.StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                continue;
+            }
+
+            if (candidate.name.IndexOf("sound", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                continue;
+            }
+
+            if (candidate.name.StartsWith("DialogueFX", System.StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            nextButton = candidate;
+
+            DialogueButtonFx effect = candidate.GetComponent<DialogueButtonFx>();
+            if (effect == null)
+            {
+                effect = candidate.gameObject.AddComponent<DialogueButtonFx>();
+                effect.Initialize(DialogueButtonFx.ButtonRole.Next, 0);
+            }
+
+            return nextButton;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The dialogue box currently on screen, so the focus layer can tell when a choice set is up
+    /// and keep the presses used to skip a line from rolling on into an answer.
+    /// </summary>
+    private static DialogueBoxUI current;
+
+    internal static bool ChoicesShowingNow
+    {
+        get { return current != null && current.AnyChoiceShowing(); }
+    }
+
+    /// <summary>
+    /// Hides the advance plate and its blinking arrow while fast-forward runs. The button stays
+    /// switched on behind the hidden surface, so the scene still signals when it is ready and the
+    /// fast-forward can press it without showing it.
+    /// </summary>
+    internal void SetAdvanceVisualsHidden(bool hidden)
+    {
+        Button next = ResolveAdvanceButton();
+
+        if (next != null)
+        {
+            DialogueButtonFx effect = next.GetComponent<DialogueButtonFx>();
+
+            if (effect != null)
+            {
+                effect.SetSuppressed(hidden);
+            }
+        }
+
+        if (continueMark != null && continueMark.enabled == hidden)
+        {
+            continueMark.enabled = !hidden;
         }
     }
 
@@ -648,6 +835,23 @@ public sealed class DialogueBoxUI : MonoBehaviour
         {
             legacy[i].enabled = false;
         }
+    }
+
+    /// <summary>
+    /// The colour a speaker's name carries, shared with the backlog so a character reads the same
+    /// in the log as on the name tag.
+    /// </summary>
+    internal static Color AccentFor(string speaker)
+    {
+        Color paletteAccent;
+        string key = speaker != null ? speaker.Trim() : string.Empty;
+
+        if (SpeakerAccents.TryGetValue(key, out paletteAccent))
+        {
+            return paletteAccent;
+        }
+
+        return DefaultAccent;
     }
 
     private void ApplySpeakerStyle(string speaker)
@@ -669,6 +873,11 @@ public sealed class DialogueBoxUI : MonoBehaviour
         if (nameText != null)
         {
             nameText.color = nameColor;
+        }
+
+        if (nameAccent != null)
+        {
+            nameAccent.color = new Color(accent.r, accent.g, accent.b, 1f);
         }
 
         namePulse = 1f;
@@ -724,6 +933,8 @@ public sealed class DialogueBoxUI : MonoBehaviour
 
         UpdateNameTag();
         UpdateChoiceDim();
+        UpdateHint();
+        UpdateContinueMark();
 
         if (!panelRect.gameObject.activeInHierarchy)
         {
@@ -1171,6 +1382,140 @@ public sealed class DialogueBoxUI : MonoBehaviour
         return nameText != null && !string.IsNullOrWhiteSpace(nameText.text);
     }
 
+    // ------------------------------------------------------------------ card furniture
+
+    /// <summary>
+    /// The controls, spelled out along the bottom edge of the card. It names the pad's buttons
+    /// while a pad is in use and the keyboard's otherwise, and it changes with what the player
+    /// can do right now: choose, skip the line, or move on.
+    /// </summary>
+    private void BuildFooterHint()
+    {
+        RectTransform rect = EnsureChild(panelRect, "DialogueFX_Hint");
+
+        hintText = rect.GetComponent<TMP_Text>();
+        if (hintText == null)
+        {
+            hintText = rect.gameObject.AddComponent<TextMeshProUGUI>();
+        }
+
+        hintText.font = bodyText.font;
+        hintText.fontSize = 19f;
+        hintText.enableAutoSizing = false;
+        hintText.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+        hintText.alignment = TextAlignmentOptions.MidlineLeft;
+        hintText.characterSpacing = 6f;
+        hintText.lineSpacing = 0f;
+        hintText.textWrappingMode = TextWrappingModes.NoWrap;
+        hintText.color = HintInk;
+        hintText.raycastTarget = false;
+
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.zero;
+        rect.pivot = new Vector2(0f, 0f);
+        rect.sizeDelta = HintSize;
+        rect.anchoredPosition = new Vector2(HintLeft, HintBottom);
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+    }
+
+    /// <summary>
+    /// The little mark that blinks once a line has finished typing, the visual novel's way of
+    /// saying the story is waiting on the player.
+    /// </summary>
+    private void BuildContinueMark()
+    {
+        RectTransform rect = EnsureChild(panelRect, "DialogueFX_Continue");
+
+        continueMark = rect.GetComponent<RawImage>();
+        if (continueMark == null)
+        {
+            continueMark = rect.gameObject.AddComponent<RawImage>();
+        }
+
+        continueMark.texture = DialogueGradient.AdvanceMarker();
+        continueMark.uvRect = new Rect(0f, 0f, 1f, 1f);
+        continueMark.raycastTarget = false;
+        continueMark.color = new Color(1f, 1f, 1f, 0f);
+
+        rect.anchorMin = new Vector2(1f, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(1f, 0f);
+        rect.sizeDelta = ContinueSize;
+        rect.anchoredPosition = ContinuePosition;
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+    }
+
+    /// <summary>
+    /// Rewrites the control line only when its wording changes, so a settled line costs nothing.
+    /// </summary>
+    private void UpdateHint()
+    {
+        if (hintText == null)
+        {
+            return;
+        }
+
+        bool gamepad = InputNavigation.GamepadInUse;
+        string hint;
+
+        // The quick menu above the card already names its own shortcuts, so the line only
+        // carries what the player can do with the line itself.
+        if (AnyChoiceShowing())
+        {
+            hint = gamepad
+                ? "UP / DOWN  CHOOSE        A  SELECT"
+                : "UP / DOWN  CHOOSE        ENTER  SELECT";
+        }
+        else if (TextCreator.IsTyping)
+        {
+            hint = gamepad ? "A  FINISH LINE" : "ENTER  FINISH LINE";
+        }
+        else
+        {
+            hint = gamepad
+                ? "A  ADVANCE        START  MENU"
+                : "ENTER  ADVANCE        ESC  MENU";
+        }
+
+        if (!string.Equals(hint, hintCache, System.StringComparison.Ordinal))
+        {
+            hintCache = hint;
+            hintText.text = hint;
+        }
+    }
+
+    /// <summary>
+    /// Breathes the advance mark while the line is whole and the Next plate is offering itself.
+    /// It is put away while the typewriter is still running or while a choice set is up.
+    /// </summary>
+    private void UpdateContinueMark()
+    {
+        if (continueMark == null)
+        {
+            return;
+        }
+
+        Button advance = ResolveAdvanceButton();
+
+        bool waiting = advance != null
+            && advance.gameObject.activeInHierarchy
+            && advance.IsInteractable()
+            && !AnyChoiceShowing()
+            && !TextCreator.IsTyping;
+
+        float alpha = 0f;
+
+        if (waiting)
+        {
+            float wave = Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / ContinueBlinkPeriod) * 0.5f + 0.5f;
+            alpha = Mathf.Lerp(ContinueDimAlpha, 1f, wave);
+        }
+
+        continueMark.color = new Color(1f, 1f, 1f, alpha);
+    }
+
     private void StartShow()
     {
         if (panelTransition != null)
@@ -1269,11 +1614,15 @@ public sealed class DialogueBoxUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (current == this)
+        {
+            current = null;
+        }
+
         if (panelTransition != null)
         {
             StopCoroutine(panelTransition);
         }
-
     }
 }
 
@@ -1288,6 +1637,53 @@ internal static class DialogueGradient
     private const int ShadowTextureHeight = 64;
 
     private static Texture2D shadowTexture;
+    private static Texture2D advanceMarker;
+
+    /// <summary>
+    /// The small solid triangle that blinks while the story waits for the player. It is baked once
+    /// and shared by every scene, and its point aims down so it reads as "more below".
+    /// </summary>
+    internal static Texture2D AdvanceMarker()
+    {
+        if (advanceMarker != null)
+        {
+            return advanceMarker;
+        }
+
+        const int width = 48;
+        const int height = 30;
+        const int samples = 4;
+
+        Color[] pixels = new Color[width * height];
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int inside = 0;
+
+                for (int sy = 0; sy < samples; sy++)
+                {
+                    for (int sx = 0; sx < samples; sx++)
+                    {
+                        float px = (x + (sx + 0.5f) / samples) / width;
+                        float py = (y + (sy + 0.5f) / samples) / height;
+
+                        // Base along the top edge, point on the bottom edge.
+                        if (Mathf.Abs(px - 0.5f) <= 0.5f * py)
+                        {
+                            inside++;
+                        }
+                    }
+                }
+
+                pixels[y * width + x] = new Color(1f, 1f, 1f, inside / (float)(samples * samples));
+            }
+        }
+
+        advanceMarker = Upload("DialogueAdvanceMarker", width, height, pixels);
+        return advanceMarker;
+    }
 
     /// <summary>
     /// Builds a vertical gradient whose corners follow a rounded rectangle, so a button can be

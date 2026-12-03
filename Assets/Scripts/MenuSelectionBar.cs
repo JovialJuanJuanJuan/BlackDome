@@ -18,7 +18,8 @@ using UnityEngine.UI;
 /// working if the buttons are nudged around in the editor.
 ///
 /// Pointing at a label also selects it, so the arrow keys and Enter continue where the
-/// mouse left off; the selection alone never shows the plate.
+/// mouse left off. The plate follows the selection as well as the pointer, which is what makes
+/// the menu readable on a keyboard or a pad with no pointer at all.
 /// </summary>
 [DisallowMultipleComponent]
 public class MenuSelectionBar : MonoBehaviour
@@ -228,7 +229,9 @@ public class MenuSelectionBar : MonoBehaviour
             return;
         }
 
-        Button active = _hovered;
+        // The pointer leads while it is on a label; otherwise the plate sits on whatever the
+        // keyboard, the pad or the prompt has focused, so controller players can see the row move.
+        Button active = _hovered != null ? _hovered : SelectedButton();
 
         if (active != _previous)
         {
@@ -273,6 +276,25 @@ public class MenuSelectionBar : MonoBehaviour
 
         SetPanelColor(_plateEdge, WithAlpha(borderColor, borderColor.a * _plateAlpha));
         SetPanelColor(_plateFill, WithAlpha(fillColor, fillColor.a * _plateAlpha));
+    }
+
+    /// <summary>The menu label the EventSystem currently holds, if it is one of ours.</summary>
+    private Button SelectedButton()
+    {
+        if (EventSystem.current == null || EventSystem.current.currentSelectedGameObject == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < _buttons.Count; i++)
+        {
+            if (_buttons[i] != null && _buttons[i].gameObject == EventSystem.current.currentSelectedGameObject)
+            {
+                return _buttons[i];
+            }
+        }
+
+        return null;
     }
 
     // ---------------------------------------------------------------- helpers

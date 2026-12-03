@@ -214,9 +214,9 @@ public class TheMission : MonoBehaviour
     // monitor shot a few seconds later.
     IEnumerator FadeOutPosterPictures()
     {
-        yield return StartCoroutine(FadeAndDisable(Picture1));
+        yield return StartCoroutine(PictureFade.DissolveOut(Picture1));
         yield return new WaitForSeconds(3f);
-        yield return StartCoroutine(FadeAndDisable(Picture2));
+        yield return StartCoroutine(PictureFade.DissolveOut(Picture2));
     }
 
     /// <summary>
@@ -224,9 +224,9 @@ public class TheMission : MonoBehaviour
     /// </summary>
     void FadeOutRoomPictures()
     {
-        StartCoroutine(FadeAndDisable(Picture1));
-        StartCoroutine(FadeAndDisable(Picture2));
-        StartCoroutine(FadeAndDisable(Picture3));
+        StartCoroutine(PictureFade.DissolveOut(Picture1));
+        StartCoroutine(PictureFade.DissolveOut(Picture2));
+        StartCoroutine(PictureFade.DissolveOut(Picture3));
     }
 
     /// <summary>
@@ -366,8 +366,8 @@ public class TheMission : MonoBehaviour
                 expressionsHiddenUntilMorganaAppears = false;
                 lastExpression = "neutral";
                 ShowExpression("neutral");
-                StartCoroutine(FadeInObject(Picture2));
-                StartCoroutine(FadeInObject(Picture1));
+                StartCoroutine(PictureFade.RevealIn(Picture2));
+                StartCoroutine(PictureFade.RevealIn(Picture1));
                 textToSpeak = "Like I said, we will spread these 'round the Dome. We have to be careful.";
                 break;
             case 17:
@@ -447,14 +447,14 @@ public class TheMission : MonoBehaviour
                 // line, so she stays on screen instead of leaving with the room.
                 speaker = "Morgana";
                 ShowExpression("neutral");
-                StartCoroutine(FadeAndDisable(Picture3));
+                StartCoroutine(PictureFade.DissolveOut(Picture3));
                 textToSpeak = "Now, let's go. That's all you need for now.";
                 break;
             case 34:
                 // Back to the room. Morgana never left, so only the picture fades back in.
                 speaker = "Morgana";
                 ShowExpression("neutral");
-                StartCoroutine(FadeInObject(Picture3));
+                StartCoroutine(PictureFade.RevealIn(Picture3));
                 textToSpeak = "We'll be keeping in touch with whoever's left in here.";
                 break;
             case 35:

@@ -550,14 +550,13 @@ public class InsideTheTranspod01 : MonoBehaviour
 
     IEnumerator FadeObjects(GameObject picture, GameObject[] characters, bool fadeIn)
     {
-        int objectCount = characters.Length + 1;
+        int objectCount = characters.Length;
         CanvasGroup[] canvasGroups = new CanvasGroup[objectCount];
         GameObject[] objects = new GameObject[objectCount];
-        objects[0] = picture;
 
-        for (int i = 0; i < characters.Length; i++)
+        for (int i = 0; i < objectCount; i++)
         {
-            objects[i + 1] = characters[i];
+            objects[i] = characters[i];
         }
 
         for (int i = 0; i < objectCount; i++)
@@ -565,7 +564,7 @@ public class InsideTheTranspod01 : MonoBehaviour
             if (objects[i] == null)
                 continue;
 
-            if (fadeIn && (i == 0 || characterWasActive == null || characterWasActive[i - 1]))
+            if (fadeIn && (characterWasActive == null || characterWasActive[i]))
                 objects[i].SetActive(true);
 
             canvasGroups[i] = objects[i].GetComponent<CanvasGroup>();
@@ -584,19 +583,29 @@ public class InsideTheTranspod01 : MonoBehaviour
                 canvasGroups[i].alpha = 0f;
         }
 
-        float fadeDuration = 1f;
-        float timer = 0f;
-        while (timer < fadeDuration)
+        // The picture gets the full scene change: it drifts and sinks into shadow as it gives
+        // way, or rises out of that shadow. The characters in front of it simply ease with it.
+        Coroutine pictureFade = null;
+        if (picture != null)
         {
-            timer += Time.deltaTime;
+            pictureFade = StartCoroutine(fadeIn
+                ? PictureFade.RevealIn(picture)
+                : PictureFade.DissolveOut(picture));
+        }
+
+        float duration = fadeIn ? PictureFade.RevealInDuration : PictureFade.DissolveOutDuration;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float eased = PictureFade.Ease(elapsed / duration);
 
             for (int i = 0; i < objectCount; i++)
             {
                 if (canvasGroups[i] == null)
                     continue;
 
-                float targetAlpha = fadeIn ? 1f : 0f;
-                canvasGroups[i].alpha = Mathf.Lerp(startAlphas[i], targetAlpha, timer / fadeDuration);
+                canvasGroups[i].alpha = Mathf.Lerp(startAlphas[i], fadeIn ? 1f : 0f, eased);
             }
 
             yield return null;
@@ -611,6 +620,9 @@ public class InsideTheTranspod01 : MonoBehaviour
             if (!fadeIn)
                 objects[i].SetActive(false);
         }
+
+        if (pictureFade != null)
+            yield return pictureFade;
     }
 
     void FinishChoice()

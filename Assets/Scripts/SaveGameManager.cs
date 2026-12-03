@@ -120,8 +120,28 @@ public sealed class SaveGameManager : MonoBehaviour
 
     void Update()
     {
-        if ((EscapePressed() || MenuButtonPressed()) && ui != null)
+        // The backlog puts itself away with the same keys, so the pause menu waits until it is
+        // gone instead of opening underneath it.
+        if (DialogueLog.SuppressPause)
+            return;
+
+        if (ui == null)
+            return;
+
+        // Escape and the pad's start button toggle the menu; the pad's east button steps back out
+        // of it, so the pause and save screens can be left without a keyboard.
+        if (EscapePressed() || MenuButtonPressed() || (ui.IsOpen && CancelButtonPressed()))
             ui.HandleEscape();
+    }
+
+    /// <summary>The pad's east/back button, which closes the screen that is open.</summary>
+    static bool CancelButtonPressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        return Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame;
+#else
+        return Input.GetKeyDown(KeyCode.JoystickButton1);
+#endif
     }
 
     /// <summary>The pad's start/options button toggles the menu the same way Escape does.</summary>
@@ -167,7 +187,9 @@ public sealed class SaveGameManager : MonoBehaviour
         if (ui == null || ui.IsOpen || !CanPause)
             return;
 
-        timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
+        timeScaleBeforePause = DialogueTools.HoldsAdvanceClock
+            ? 1f
+            : (Time.timeScale > 0f ? Time.timeScale : 1f);
         paused = true;
 
         Time.timeScale = 0f;
@@ -668,7 +690,9 @@ public sealed class SaveGameManager : MonoBehaviour
         ui.ShowLoading(data.sceneTitle);
         ui.SetLoadingProgress(0, data.lineCount);
 
-        float previousScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+        float previousScale = DialogueTools.HoldsAdvanceClock
+            ? 1f
+            : (Time.timeScale > 0f ? Time.timeScale : 1f);
         bool previousAudioPause = AudioListener.pause;
         int previousVSync = QualitySettings.vSyncCount;
         int previousTargetRate = Application.targetFrameRate;

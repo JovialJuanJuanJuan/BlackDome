@@ -14,7 +14,7 @@ using UnityEngine.UI;
 /// Next button click, so choosing an answer sounds exactly like advancing the dialogue.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler
 {
     public enum ButtonRole
     {
@@ -80,8 +80,10 @@ public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPoi
     private int order;
     private bool initialized;
     private bool hovered;
+    private bool selected;
     private bool pressed;
     private bool revealing;
+    private bool suppressed;
     private bool fadingOut;
     private float hoverAmount;
     private float pressAmount;
@@ -166,6 +168,7 @@ public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPoi
         revealing = false;
         fadingOut = false;
         hovered = false;
+        selected = false;
         pressed = false;
         hoverAmount = 0f;
         pressAmount = 0f;
@@ -195,10 +198,57 @@ public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPoi
         revealing = true;
     }
 
+    /// <summary>
+    /// Hides the plate without switching it off, so the dialogue can still press it from code
+    /// while fast-forward runs and the scene can still signal that it is ready. On release the
+    /// plate reveals itself again the same way it does when a line finishes.
+    /// </summary>
+    public void SetSuppressed(bool value)
+    {
+        if (suppressed == value)
+        {
+            return;
+        }
+
+        suppressed = value;
+
+        if (canvasGroup == null)
+        {
+            return;
+        }
+
+        canvasGroup.blocksRaycasts = !value;
+
+        if (value)
+        {
+            canvasGroup.alpha = 0f;
+            hovered = false;
+            pressed = false;
+            pressAmount = 0f;
+            return;
+        }
+
+        // The plate comes back at full strength rather than replaying its reveal: fast-forward
+        // can stop on a line that is already standing, and a second fade-in would blink it.
+        revealing = false;
+        canvasGroup.alpha = 1f;
+        canvasGroup.blocksRaycasts = true;
+    }
+
     private void Update()
     {
         if (!initialized || fadingOut)
         {
+            return;
+        }
+
+        if (suppressed)
+        {
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+            }
+
             return;
         }
 
@@ -215,7 +265,10 @@ public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPoi
             }
         }
 
-        float target = hovered ? 1f : 0f;
+        // The keyboard and pad move the EventSystem's selection; on an answer it lights the plate
+        // exactly the way the pointer's hover does, so a controller player can see which choice
+        // is held. The advance plate keeps its own look; it is already the bright plate on screen.
+        float target = hovered || (selected && role == ButtonRole.Choice) ? 1f : 0f;
         hoverAmount = Mathf.MoveTowards(hoverAmount, target, Time.unscaledDeltaTime * HoverFadeSpeed);
 
         float pressTarget = pressed ? 1f : 0f;
@@ -282,6 +335,26 @@ public sealed class DialogueButtonFx : MonoBehaviour, IPointerEnterHandler, IPoi
     {
         hovered = false;
         pressed = false;
+    }
+
+    public void OnSelect(BaseEventData eventData)
+    {
+        if (selected)
+        {
+            return;
+        }
+
+        selected = true;
+
+        if (role == ButtonRole.Choice)
+        {
+            PlayHoverSound();
+        }
+    }
+
+    public void OnDeselect(BaseEventData eventData)
+    {
+        selected = false;
     }
 
     public void OnPointerDown(PointerEventData eventData)

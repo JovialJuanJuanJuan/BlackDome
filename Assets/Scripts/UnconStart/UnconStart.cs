@@ -219,41 +219,8 @@ public class UnconStart : MonoBehaviour
 
     IEnumerator FadeAndDisable(GameObject picture)
     {
-        if (picture == null)
-        {
-            yield break;
-        }
-
-        CanvasGroup canvasGroup = picture.GetComponent<CanvasGroup>();
-
-        // If the picture does not already have a CanvasGroup,
-        // add one automatically.
-        if (canvasGroup == null)
-        {
-            canvasGroup = picture.AddComponent<CanvasGroup>();
-        }
-
-        float startAlpha = canvasGroup.alpha;
-        float fadeDuration = 1f;
-        float timer = 0f;
-
-        while (timer < fadeDuration)
-        {
-            timer += Time.deltaTime;
-
-            canvasGroup.alpha = Mathf.Lerp(
-                startAlpha,
-                0f,
-                timer / fadeDuration
-            );
-
-            yield return null;
-        }
-
-        canvasGroup.alpha = 0f;
-
-        // Disable the picture after the fade finishes
-        picture.SetActive(false);
+        // Drifts closer and sinks into shadow as the next shot comes up from underneath.
+        yield return PictureFade.DissolveOut(picture);
     }
 
     IEnumerator EventFour()

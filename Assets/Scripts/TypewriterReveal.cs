@@ -160,6 +160,27 @@ public sealed class TypewriterReveal
             IsAnimating = false;
     }
 
+    /// <summary>
+    /// Drops any reveal animation and shows the label exactly as authored. Used when a line is
+    /// handed over whole: without it, a reveal still fading from the previous line would keep
+    /// writing its old vertex colours onto the new text and could leave the new line invisible.
+    /// </summary>
+    public void ShowAll(TMP_Text text)
+    {
+        label = text;
+        IsAnimating = false;
+        revealTimes = null;
+        shown = 0;
+        baseVertices = null;
+        baseColors = null;
+
+        if (label == null)
+            return;
+
+        label.maxVisibleCharacters = int.MaxValue;
+        label.ForceMeshUpdate(true);
+    }
+
     /// <summary>Shows the rest of the line immediately, for a player who skips ahead.</summary>
     public void Finish()
     {

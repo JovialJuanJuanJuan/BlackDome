@@ -274,7 +274,7 @@ public class WestTube : MonoBehaviour
             case 8:
                 ShowExpression("smile");
                 expressionsHiddenUntilTunnelEntrance = true;
-                StartCoroutine(FadeAndDisable(Picture1));
+                StartCoroutine(PictureFade.DissolveOut(Picture1));
                 FadeOutActiveExpressions();
                 textToSpeak = "~The Transpod's door opened, and they stepped out. The Transpod's door closed and the window opaqued to black.";
                 break;
@@ -284,7 +284,7 @@ public class WestTube : MonoBehaviour
                 break;
             case 10:
                 ShowExpression("smile");
-                StartCoroutine(FadeAndDisable(Picture2));
+                StartCoroutine(PictureFade.DissolveOut(Picture2));
                 textToSpeak = "~Suddenly, Agnes pointed at something in the distance.";
                 break;
             case 11:
@@ -346,7 +346,7 @@ public class WestTube : MonoBehaviour
             case 25:
                 expressionsHiddenUntilTunnelEntrance = false;
                 ShowExpression("smile");
-                StartCoroutine(FadeAndDisable(Picture3));
+                StartCoroutine(PictureFade.DissolveOut(Picture3));
                 textToSpeak = "~Finally, they reached the tunnel entrance. A man was standing right there.";
                 break;
             case 26:

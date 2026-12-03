@@ -316,35 +316,12 @@ public class TheJoining : MonoBehaviour
 
     IEnumerator FadePicture(GameObject picture, bool fadeIn)
     {
-        if (picture == null)
-            yield break;
-
-        CanvasGroup canvasGroup = picture.GetComponent<CanvasGroup>();
-        if (canvasGroup == null)
-            canvasGroup = picture.AddComponent<CanvasGroup>();
-
+        // Leaving: the shot drifts closer and sinks into shadow while the next one comes up.
+        // Arriving: it rises back out of that shadow. Both transitions live in PictureFade.
         if (fadeIn)
-        {
-            picture.SetActive(true);
-            canvasGroup.alpha = 0f;
-        }
-
-        float startAlpha = fadeIn ? 0f : canvasGroup.alpha;
-        float fadeDuration = 1f;
-        float timer = 0f;
-        while (timer < fadeDuration)
-        {
-            timer += Time.deltaTime;
-
-            float targetAlpha = fadeIn ? 1f : 0f;
-            canvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, timer / fadeDuration);
-
-            yield return null;
-        }
-
-        canvasGroup.alpha = fadeIn ? 1f : 0f;
-        if (!fadeIn)
-            picture.SetActive(false);
+            yield return PictureFade.RevealIn(picture);
+        else
+            yield return PictureFade.DissolveOut(picture);
     }
 
     IEnumerator EventFour()
