@@ -1219,6 +1219,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TextCreator
   transferText: 
   internalCount: 0
+  charDelay: 0.03
+  sentencePause: 0.18
+  clausePause: 0.08
+  revealDuration: 0.16
+  revealRise: 0.16
+  revealStartScale: 0.8
+  revealTint: {r: 1, g: 0.96, b: 0.86, a: 1}
+  revealTintStrength: 0.5
 --- !u!114 &667647224
 MonoBehaviour:
   m_ObjectHideFlags: 0
