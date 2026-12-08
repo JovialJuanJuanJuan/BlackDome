@@ -10,4 +10,6 @@
 
 # [PROGRESS]
 
-I have finished the development of Chapter One. Now all that is left is to playtest, and check for any issues/bugs. Final character expressions have been fully implemented in the game, all that's left are the final background assets.
+I have finished the development of Chapter One. Now all that is left is to playtest, and check for any issues/bugs. Final character expressions have been fully implemented in the game, as well as background assets.
+
+All commits are important, but commits that start with `[*]` are the most important to me.
