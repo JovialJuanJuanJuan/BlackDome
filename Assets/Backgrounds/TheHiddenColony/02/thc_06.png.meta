@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 7b8438cf4b2b1664199e1f998d9eac56
+guid: 044db060642485143bcee363dbef2ab3
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 9218406244781100448
-    second: Black Dome_ In-Game Assets (1)_0
+      213: -164082725380277428
+    second: 35_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -113,7 +113,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Black Dome_ In-Game Assets (1)_0
+      name: 35_0
       rect:
         serializedVersion: 2
         x: 0
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0ad8b6f63ab5eef70800000000000000
-      internalID: 9218406244781100448
+      spriteID: c4b3eef61af09bdf0800000000000000
+      internalID: -164082725380277428
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Black Dome_ In-Game Assets (1)_0: 9218406244781100448
+      35_0: -164082725380277428
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
