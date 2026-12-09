@@ -3103,7 +3103,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 6d2ae25f8a922eb4d853000cbfbee02a, type: 3}
+  m_Texture: {fileID: 2800000, guid: 9e6fce6795b00a043baf41d473ae214e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
